@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PluginInfos notsyncedinmultiplayer="true">
+  <MainAssemblyInfo assemblypath="%ModDir%/Windows/Client/ModernMusic.dll" platforms="Windows" targets="Client" />
+  <MainAssemblyInfo assemblypath="%ModDir%/Windows/Server/ModernMusic.dll" platforms="Windows" targets="Server" />
+</PluginInfos>
