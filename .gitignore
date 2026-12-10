@@ -2,3 +2,5 @@
 /dist/
 /.work/
 /bridge/build/
+/scripts/qa/bridge-tests/bin/
+/scripts/qa/bridge-tests/obj/

@@ -9,12 +9,14 @@
 3. 输入歌名或歌手并回车。结果行的播放键可以马上听歌，加号只把歌放进目标队列。点「多选」可以跨页整理。粘贴可识别的歌曲、歌单或网易云专辑链接时，操作按钮会显示对应的导入动作；纯 ID 可手动选择输入类型。
 4. 默认双栏布局左侧显示封面和同步歌词，右侧显示队列。点顶部的「曲库布局」把队列和搜索结果放在左侧，右侧保留正在播放的信息，底部播放条在浏览时始终可用。点同一处的「双栏布局」切回。在「HUD 与快捷键」可选紧凑、标准、大字三档字号。
 
-此构建适用于 Windows 的《潜渊症》**1.15.38.1**，采用游戏原生 C# 插件接口。客户端使用 Java 21 或更新版本运行随模组提供的音乐服务，服务按需启动并连接本机回环地址。歌曲从系统默认音频设备输出，由播放器的音量和本机静音开关控制。可以把游戏背景音乐调至零，同时在模组里听歌。专用服务器运行 C# 服务端组件。
+支持 Windows x64 和原生 Linux x64（glibc）的《潜渊症》**1.15.38.1** 客户端及专用服务器。游戏插件按需启动随包的 .NET 音乐服务，通过本机回环地址通信。玩家和服主无需另装 Java 或 .NET。歌曲从默认音频设备输出，模组音量与本机静音开关可独立控制。
+
+Linux 客户端需要 FFmpeg 和 SDL2。在 Debian 12 上运行 `sudo apt install ffmpeg libsdl2-2.0-0`，然后将 `Modern Music` 目录放入游戏的 `LocalMods/`。专用服务器的共享账号服务可以在无图形界面、无声卡的环境运行，无需安装这两个播放组件。如果解压工具丢失了可执行权限，在模组目录运行 `chmod +x Linux/Bridge/ModernMusic.Bridge`。
 
 在任一在线来源粘贴 B 站或抖音的公开视频链接、短链或分享文本后回车。首次添加到空个人队列时会自动播放。有点歌权限时可从群组页直接添加。
 
 - B 站可直接输入 BV 号或 AV 号，例如 `BV1GJ411x7h7` 和 `AV80433022`。选中 B 站后也可只输入 AV 号的数字。链接里的 `?p=2` 选择第 2 个分 P。
-- 选中抖音后也可直接输入视频 ID。视频播放使用随包提供的 AAC 解码器。在线音频最多下载 64 MiB，解码后的 PCM 上限为 200 MiB。
+- 选中抖音后也可直接输入视频 ID。Linux 使用 FFmpeg 解码 MP3 和视频中的 AAC 音轨，Windows 使用 Media Foundation。在线音频最多下载 64 MiB，解码后的 PCM 上限为 200 MiB。
 
 ## 曲库、外观与账号
 
@@ -26,8 +28,8 @@
 - 在「本机音频」打开目录或拖入 MP3、WAV，单文件上限为 32 MiB。首次添加到当前空队列时会开始播放。
 - 点右上角的调色板可切换十种原版主题。机械动力、应用能源 2、新生魔艺、星辉魔法采用原版像素贴图，封面取色主题随当前曲目变化。「HUD 与快捷键」可开关独立的译词行，并调整 HUD 透明度及快捷键。打开「HUD 预览」后可拖动卡片，用滚轮或滑块缩放，点「完成」保存。
 - 在「HUD 与快捷键」可启用或预览回合迷你播放条。预览时拖动封面移动，将鼠标放在播放条上滚动可缩放。歌词 HUD 和迷你播放条共用位置与缩放设置。点迷你播放条的歌名可以打开完整播放器。收听时鼠标移到 HUD 上会显示播放、下一首和队列按钮。加入群组后，队列按钮打开群组队列，群主、管理员和 DJ 可以控制全组播放，其他成员可以在 HUD 上切换本机静音。可选的本机静音快捷键初始为空，静音期间进度继续前进，再按一次恢复自己的音量。
-- 「平台账号」支持 Cookie 或扫码登录，网易云另有短信登录。个人账号的头像显示在播放器右上角的「平台账号」按钮和个人账号页。当前平台使用服务器共享账号时，账号按钮右下角显示原版的共享标记，共享不可用时使用错误色。歌曲能否完整播放取决于平台、地区和账号授权。选择记住登录后，Windows 使用当前用户的 DPAPI 保存会话。
-- 本机曲库位于 `%LOCALAPPDATA%\ModernMusic-Barotrauma\audio`，队列和显示设置保存在同级的 `player.json`。同级 `accounts` 目录存放个人登录状态。
+- 「平台账号」支持 Cookie 或扫码登录，网易云另有短信登录。个人账号的头像显示在播放器右上角的「平台账号」按钮和个人账号页。当前平台使用服务器共享账号时，账号按钮右下角显示原版的共享标记，共享不可用时使用错误色。歌曲能否完整播放取决于平台、地区和账号授权。选择记住登录后，Windows 使用当前用户的 DPAPI 保存会话。Linux 会话以明文保存在当前用户的私有文件中，新建目录权限为 `0700`，文件权限为 `0600`。
+- Windows 本机数据位于 `%LOCALAPPDATA%\ModernMusic-Barotrauma`。Linux 位于 `$XDG_DATA_HOME/ModernMusic-Barotrauma`，默认是 `~/.local/share/ModernMusic-Barotrauma`。其中 `audio/` 存放本机曲库，`player.json` 保存队列和显示设置，`accounts/` 存放个人登录状态。
 
 ## 联机收听
 
@@ -39,18 +41,18 @@
 
 ### 服务器共享账号
 
-联机双方需要启用本移植版 **1.0.0** 以使用共享账号。使用共享账号的主机或专用服务器也需要 Java 21 或更新版本。网易云音乐、QQ 音乐和酷狗音乐可以分别绑定账号并配置使用权限。
+联机双方需要启用本移植版 **1.0.0** 以使用共享账号。主机和专用服务器按需启动同一个随包音乐服务来管理共享账号。网易云音乐、QQ 音乐和酷狗音乐可以分别绑定账号并配置使用权限。
 
 1. 房主或拥有「管理权限」的管理员打开「平台账号」，选择平台，再进入「共享来源 → 管理共享账号」。同一时间只有一位管理员能编辑。
 2. 粘贴专用账号的 Cookie 或浏览器导出的 JSON，然后点「绑定服务器账号」。网易云也可以扫码绑定。绑定后自动保存在服务器上，服务重启时会重新验证。
 3. 开启共享，并将使用范围设为「所有玩家」或「仅管理员」。关闭共享会停止该平台的共享播放并保留登录。更换账号前，先点「退出并移除账号」并确认。
 4. 玩家在「共享来源」选择「使用服务器共享账号」。勾选「保持共享账号登录」后，下次连接同一服务器时会自动选择该平台的共享账号。个人队列和群组都可使用共享来源。群组会在切换后重新同步，个人队列可重新点播放。
 
-共享账号页不显示头像。搜索、歌单和歌词由本机读取。服务器只向获准的玩家返回短时有效的播放链接，玩家直接从音乐平台下载音频。服务器登录记录使用 Windows DPAPI 保存在多人存档目录下的 `ModernMusic/shared-accounts-<端口>/private/`。
+共享账号页不显示头像。搜索、歌单和歌词由本机读取。服务器只向获准的玩家返回短时有效的播放链接，玩家直接从音乐平台下载音频。服务器登录记录按上述平台方式保存在多人存档目录下的 `ModernMusic/shared-accounts-<端口>/private/`。
 
 ## 从源码构建
 
-使用 PowerShell 7、.NET 8 SDK 和 JDK 21 或更新版本。在项目根目录运行以下命令。构建脚本会检查游戏版本，并选用匹配的游戏程序集。
+以下命令使用 PowerShell 7.4 和带 .NET 8 目标包的 .NET SDK（8 或更高版本）。首次构建会从 NuGet 还原音频、图像、二维码及目标平台的 .NET 运行时组件。在项目根目录运行以下命令。构建脚本会检查游戏版本，并选用匹配的游戏程序集。
 
 ```powershell
 ./scripts/build.ps1 -GameDir 'E:\SteamLibrary\steamapps\common\Barotrauma'
@@ -62,8 +64,26 @@
 ./scripts/install.ps1 -GameDir 'E:\SteamLibrary\steamapps\common\Barotrauma'
 ```
 
-成品位于 `dist/Modern Music/`。使用 `-JdkHome` 可以指定 JDK，使用 `-BundleRuntime` 可用所选 JDK 生成随包运行时。音乐适配器源码与构建依赖位于 `bridge/`，音频输出与解码位于 `playback/`，游戏插件位于 `CSharp/`。
+Linux 示例使用原生游戏安装目录。脚本默认选择当前操作系统，只有专服文件时可用 `-Target Server`。
 
-升级时向安装脚本传入已装版本对应的发布包，如 `-PreviousRelease './dist/ModernMusic-Barotrauma-1.3.1-Windows.zip'`。脚本核对已装文件后，将旧版保存在游戏目录的 `ModernMusic-backups`，再安装新版。离屏 UI 测试从游戏目录读取渲染器和界面资源，将结果写到 `build/ui-test/`。
+```sh
+game="$HOME/.local/share/Steam/steamapps/common/Barotrauma"
+pwsh ./scripts/build.ps1 -GameDir "$game"
+pwsh ./scripts/test-playback.ps1
+pwsh ./scripts/test-accounts.ps1
+pwsh ./scripts/test-client.ps1 -GameDir "$game"
+pwsh ./scripts/test-rooms.ps1 -GameDir "$game"
+pwsh ./scripts/install.ps1 -GameDir "$game"
+```
 
-原作代码、图标和主题贴图采用 MIT 许可，见 `LICENSE`。界面使用原作的 Modern Music UI Sans，来自 Noto Sans SC，其 SIL 开放字体许可证随附于 `Assets/fonts/NotoSansSC-OFL.txt`。其他随包组件的声明及 JLayer 对应源码位于 `Bridge/licenses/`。
+无声卡的 Linux 测试机可以用 `SDL_AUDIODRIVER=dummy pwsh ./scripts/test-playback.ps1` 检查播放控制和进度。
+
+成品位于 `dist/Modern Music/`。Linux 使用 `Linux/Client/ModernMusic.dll`、`Linux/Server/ModernMusic.dll` 和自包含服务 `Linux/Bridge/ModernMusic.Bridge`。Windows 使用 `Windows/Client/`、`Windows/Server/` 和 `Bridge/ModernMusic.Bridge.exe`。两次构建可以写入同一个模组目录，供两种平台共同分发。
+
+交叉编译时显式指定 `-Platform Linux` 或 `-Platform Windows`。`-ReferenceDir` 指向对应平台的游戏程序集，`-LibraryDir` 指向含该平台 MonoGame 和 Steamworks 的目录，`-GameDir` 提供同版游戏的通用依赖。游戏厂商提供了与 1.15.38.1 对应的[游戏程序集](https://www.nuget.org/packages/Barotrauma.ReferenceAssemblies.Vanilla/1.15.38.1)和[依赖程序集](https://www.nuget.org/packages/Barotrauma.ReferenceAssemblies.Libraries/1.15.38.1)。
+
+音乐平台、账号和音频处理的 C# 源码位于 `bridge/Service/`，游戏插件位于 `CSharp/`。
+
+升级时向安装脚本传入已装版本对应的发布包，如 `-PreviousRelease './dist/ModernMusic-Barotrauma-1.3.1-Windows.zip'`。脚本核对已装文件后，将旧版保存在游戏目录的 `ModernMusic-backups`，再安装新版。Windows 离屏 UI 测试从游戏目录读取渲染器和界面资源，将结果写到 `build/ui-test/`。
+
+原作代码、图标和主题贴图采用 MIT 许可，见 `LICENSE`。界面使用原作的 Modern Music UI Sans，来自 Noto Sans SC，其 SIL 开放字体许可证随附于 `Assets/fonts/NotoSansSC-OFL.txt`。其他随包组件的许可声明位于对应平台的 `Bridge/licenses/` 目录。

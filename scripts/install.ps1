@@ -1,15 +1,21 @@
 param(
-    [string]$GameDir = 'E:\SteamLibrary\steamapps\common\Barotrauma',
+    [string]$GameDir,
     [string]$PreviousRelease
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'platform.ps1')
+if (!$GameDir) { $GameDir = Get-DefaultGameDir }
+$platform = Get-ModPlatform
 $src = (Resolve-Path -LiteralPath (Join-Path (Split-Path $PSScriptRoot) 'dist/Modern Music')).Path
 $game = (Resolve-Path -LiteralPath $GameDir).Path
-$mods = (Resolve-Path -LiteralPath (Join-Path $game 'LocalMods')).Path
-$target = Join-Path $mods 'Modern Music'
-if (!(Test-Path -LiteralPath (Join-Path $game 'Barotrauma.exe'))) { throw 'Game executable not found.' }
-$required = @('filelist.xml', 'PluginInfo.xml', 'Windows/Client/ModernMusic.dll', 'Windows/Server/ModernMusic.dll',
-    'Bridge/bridge.jar', 'Assets/fonts/ui_sans.ttf', 'Assets/icons-pixel.png', 'Assets/icons-smooth.png')
+$suffix = if ($IsWindows) { '.exe' } else { '' }
+$required = @('filelist.xml', 'PluginInfo.xml', (Get-BridgeRelativePath $platform),
+    'Assets/fonts/ui_sans.ttf', 'Assets/icons-pixel.png', 'Assets/icons-smooth.png')
+$client = Test-Path -LiteralPath (Join-Path $game "Barotrauma$suffix") -PathType Leaf
+$server = Test-Path -LiteralPath (Join-Path $game "DedicatedServer$suffix") -PathType Leaf
+if (!$client -and !$server) { throw "Barotrauma or DedicatedServer executable not found in $game." }
+if ($client) { $required += "$platform/Client/ModernMusic.dll" }
+$required += "$platform/Server/ModernMusic.dll"
 foreach ($theme in @('create', 'ae2', 'astral_sorcery', 'ars_nouveau')) {
     $required += "Assets/themes/$theme/panel.png"
     $required += "Assets/themes/$theme/panel.png.mcmeta"
@@ -17,6 +23,8 @@ foreach ($theme in @('create', 'ae2', 'astral_sorcery', 'ars_nouveau')) {
 foreach ($f in $required) {
     if (!(Test-Path -LiteralPath (Join-Path $src $f) -PathType Leaf)) { throw "Incomplete build: $f" }
 }
+$mods = [IO.Directory]::CreateDirectory((Join-Path $game 'LocalMods')).FullName
+$target = Join-Path $mods 'Modern Music'
 $backup = $null
 if (Test-Path -LiteralPath $target) {
     $same = $true
@@ -49,7 +57,7 @@ if (Test-Path -LiteralPath $target) {
             # Roslyn can retain a mapped, superseded assembly as a hidden GUID-prefixed file.
             # Older loose installs may contain it even though Compress-Archive omitted it from the ZIP.
             if (!$expected.ContainsKey($name) -and ($installed.Attributes -band [IO.FileAttributes]::Hidden) -and
-                $name -match '^Windows/(Client|Server)/[a-f\d]{8}-([a-f\d]{4}-){3}[a-f\d]{12}_ModernMusic\.dll$') {
+                $name -match '^(Windows|Linux)/(Client|Server)/[a-f\d]{8}-([a-f\d]{4}-){3}[a-f\d]{12}_ModernMusic\.dll$') {
                 Write-Host "Retaining compiler backup in the previous release directory: $name"
                 continue
             }
@@ -71,6 +79,10 @@ try {
     $resolvedStage = (Resolve-Path -LiteralPath $stage).Path
     if ([IO.Path]::GetDirectoryName($resolvedStage) -ne $mods -or [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($target)) -ne $mods) {
         throw 'Unexpected installation path.'
+    }
+    if ($IsLinux) {
+        $helper = Join-Path $resolvedStage (Get-BridgeRelativePath $platform)
+        [IO.File]::SetUnixFileMode($helper, [IO.UnixFileMode]493)
     }
     if ($backup) {
         $backupRoot = [IO.Path]::GetDirectoryName($backup)

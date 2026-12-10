@@ -2,6 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
+import os
 from pathlib import Path
 import subprocess
 import urllib.error
@@ -12,10 +13,16 @@ import urllib.request
 def main():
     options = argparse.ArgumentParser()
     options.add_argument("--live", action="store_true", help="also check the three online music services")
-    options.add_argument("--java", default="java")
+    helper = Path("Bridge/ModernMusic.Bridge.exe") if os.name == "nt" else Path("Linux/Bridge/ModernMusic.Bridge")
+    options.add_argument("--bridge", type=Path, default=Path(__file__).resolve().parents[1] /
+                         "dist" / "Modern Music" / helper)
     args = options.parse_args()
-    jar = Path(__file__).resolve().parent / "build" / "dist" / "bridge.jar"
-    proc = subprocess.Popen([args.java, "-jar", str(jar), "--port", "0"],
+    # Exercise the shipped executable with only system tools on its search path.
+    env = os.environ.copy()
+    env.pop("JAVA_HOME", None)
+    env["PATH"] = str(Path(os.environ["SystemRoot"]) / "System32") if os.name == "nt" else os.defpath
+    env["DOTNET_ROOT"] = env["DOTNET_ROOT_X64"] = str(args.bridge.parent / "unused-runtime")
+    proc = subprocess.Popen([str(args.bridge.resolve()), "--port", "0"], env=env,
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     try:
         line = proc.stdout.readline().decode("ascii").strip().split()

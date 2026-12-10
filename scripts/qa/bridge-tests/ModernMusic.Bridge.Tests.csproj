@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../../bridge/Platform.props" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <SelfContained>true</SelfContained>
+    <RestorePackagesPath>$(MSBuildThisFileDirectory)../../../build/nuget</RestorePackagesPath>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../bridge/ModernMusic.Bridge.csproj" AdditionalProperties="BridgePlatform=$(BridgePlatform)" />
+  </ItemGroup>
+</Project>

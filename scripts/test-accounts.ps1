@@ -1,29 +1,26 @@
 param(
-    [string]$BridgeDir = (Join-Path (Split-Path $PSScriptRoot) 'dist/Modern Music/Bridge'),
-    [string]$JdkHome = "$env:ProgramFiles/Java/jdk-21"
+    [string]$BridgeDir,
+    [switch]$LiveQr
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'platform.ps1')
+$relative = Get-BridgeRelativePath (Get-ModPlatform)
+if (!$BridgeDir) { $BridgeDir = Split-Path (Join-Path (Split-Path $PSScriptRoot) "dist/Modern Music/$relative") }
+$exeName = Split-Path $relative -Leaf
 $bridge = (Resolve-Path -LiteralPath $BridgeDir).Path
 $work = Join-Path (Split-Path $PSScriptRoot) ('build/account-test/' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $work | Out-Null
-$java = Join-Path $JdkHome 'bin/java.exe'
-$classpath = "$(Join-Path $bridge 'bridge.jar');$(Join-Path $bridge 'lib/*');$(Join-Path (Split-Path $PSScriptRoot) 'bridge/lib/*')"
-& (Join-Path $JdkHome 'bin/javac.exe') -encoding UTF-8 -cp $classpath -d $work (Join-Path $PSScriptRoot 'qa/SharedBridgeSmoke.java') (Join-Path $PSScriptRoot 'qa/AvatarTransportSmoke.java')
-if ($LASTEXITCODE) { throw 'Account regression test compilation failed.' }
-& $java -cp "$work;$classpath" dev.modernmusic.provider.AvatarTransportSmoke
-if ($LASTEXITCODE) { throw 'Avatar transport regression test failed.' }
-& $java -cp "$work;$classpath" dev.modernmusic.port.SharedBridgeSmoke (Join-Path $work 'fixture')
-if ($LASTEXITCODE) { throw 'Account regression test failed.' }
+& (Join-Path $PSScriptRoot 'qa/test-bridge.ps1') -Suite accounts -DataDir $work
 
 foreach ($shared in @($false, $true)) {
-    $info = [Diagnostics.ProcessStartInfo]::new($java)
+    $info = [Diagnostics.ProcessStartInfo]::new((Join-Path $bridge $exeName))
     $info.WorkingDirectory = $bridge
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
     $info.RedirectStandardInput = $true
     $info.RedirectStandardOutput = $true
     $info.RedirectStandardError = $true
-    foreach ($arg in @('-jar', 'bridge.jar', '--port', '0', '--data', (Join-Path $work "bridge-$shared"))) {
+    foreach ($arg in @('--port', '0', '--data', (Join-Path $work "bridge-$shared"))) {
         $info.ArgumentList.Add($arg)
     }
     if ($shared) { $info.ArgumentList.Add('--shared') }
@@ -49,6 +46,17 @@ foreach ($shared in @($false, $true)) {
             if (!$profile.PSObject.Properties['avatar']) { throw 'Personal profile was missing the avatar field.' }
             $result = Invoke-RestMethod "$base/account/normalize?platform=netease" -Headers $headers -NoProxy -Method Post -Body 'MUSIC_U=synthetic; unrelated=private'
             if ($result.cookie -ne 'MUSIC_U=synthetic') { throw 'Cookie enrollment did not filter unrelated fields.' }
+            if ($LiveQr) {
+                foreach ($flow in @('netease/app','qq/qq','qq/wechat','kugou/app')) {
+                    $source, $method = $flow.Split('/')
+                    $challenge = Invoke-RestMethod "$base/account/qr?platform=$source&method=$method" -Method Post -Headers $headers -NoProxy
+                    $png = [Convert]::FromBase64String($challenge.image)
+                    if ($png.Length -lt 64 -or [Convert]::ToHexString($png, 0, 8) -ne '89504E470D0A1A0A') { throw "$flow QR image" }
+                    $poll = Invoke-RestMethod "$base/account/poll?platform=$source&challenge=$($challenge.challenge)" -Method Post -Headers $headers -NoProxy
+                    if ($poll.state -notin @('waiting', 'confirm','verify_required')) { throw "$flow QR poll: $($poll.state)" }
+                    Write-Host "PASS $flow live QR image and initial poll."
+                }
+            }
         }
     }
     finally {

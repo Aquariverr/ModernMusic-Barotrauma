@@ -30,7 +30,7 @@ foreach ($texture in $textures) {
         Copy-Item -LiteralPath $original -Destination $local
     }
 }
-$refs = Get-Content (Join-Path $root 'build/compile-Client.rsp') | Where-Object { $_ -like '-r:*' }
+$refs = Get-Content (Join-Path $root 'build/compile-Windows-Client.rsp') | Where-Object { $_ -like '-r:*' }
 $binary = Join-Path $work 'UiTest.dll'
 $opts = @('-nologo','-nostdlib+','-debug:embedded','-target:exe','-langversion:12',('-out:"' + $binary + '"')) + $refs +
     ('-r:"' + (Join-Path $mod 'Windows/Client/ModernMusic.dll') + '"') +

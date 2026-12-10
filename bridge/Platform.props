@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <BridgePlatform Condition="'$(BridgePlatform)' == '' And '$(RuntimeIdentifier)' == 'linux-x64'">Linux</BridgePlatform>
+    <BridgePlatform Condition="'$(BridgePlatform)' == '' And ('$(RuntimeIdentifier)' == 'win-x64' Or $([MSBuild]::IsOSPlatform('Windows')))">Windows</BridgePlatform>
+    <BridgePlatform Condition="'$(BridgePlatform)' == ''">Linux</BridgePlatform>
+    <TargetFramework Condition="'$(BridgePlatform)' == 'Windows'">net8.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(BridgePlatform)' == 'Linux'">net8.0</TargetFramework>
+    <RuntimeIdentifier Condition="'$(BridgePlatform)' == 'Windows'">win-x64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(BridgePlatform)' == 'Linux'">linux-x64</RuntimeIdentifier>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(BridgePlatform)' == 'Linux'">
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>linux</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

@@ -5,22 +5,12 @@ derive from Modern Music by Aquariverr, distributed under the MIT license.
 See ModernMusic-MIT.txt. The NetEase desktop QR protocol follows
 NetMusic-BetterLogin. See NetMusic-BetterLogin-MIT.txt.
 
-The game package ships the following unmodified Java libraries in Bridge/lib.
+The self-contained music services include NAudio.Core 2.2.1 (Mark Heath)
+and QRCoder 1.7.0 (Raffael Herrmann and Shane Krueger). Windows also uses
+NAudio.Wasapi and NAudio.WinMM 2.2.1. See Audio-and-QR-MIT.txt.
 
-* Google Gson 2.10.1 and ZXing Core 3.5.3 use Apache License 2.0.
-  See the Apache license in ZXing-LICENSE.txt and ZXing-NOTICE.txt for
-  the additional ZXing component notices.
-* JNA and JNA Platform 5.14.0 retain their license texts in META-INF/LICENSE
-  in the corresponding JARs.
-* SLF4J API 2.0.9 retains its MIT license in META-INF/LICENSE.txt.
-* JLayer 1.0.1 by JavaZOOM and contributors is provided under LGPL 2.1
-  or later. The license and original source are included alongside this
-  file. To use a compatible modified build, replace lib/jlayer-1.0.1.jar.
-  Reverse engineering to debug modifications to JLayer is permitted.
-* JAAD 0.9.4 (com.tianscar.javasound:jaad) and mp4parser 1.9.56
-  (isoparser and muxer, CoreMedia AG, Sebastian Annies and contributors)
-  use the Apache License 2.0 in Apache-2.0.txt.
-* AspectJ Runtime 1.9.7 uses the Eclipse Public License 2.0 in
-  AspectJ-EPL-2.0.txt.
+SkiaSharp 3.119.4 and its native Skia libraries are provided under the
+licenses and notices copied from the SkiaSharp NuGet packages. The .NET,
+ASP.NET Core and Microsoft support libraries include their package notices.
 
-The development tree also uses JSR-305 annotations 3.0.2 at compile time.
+On Linux, FFmpeg and SDL2 are provided by the user's distribution.

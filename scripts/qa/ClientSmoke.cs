@@ -28,7 +28,7 @@ internal static class ClientSmoke
     private static void Main(string[] args)
     {
         string game = Path.GetFullPath(args[0]), mod = Path.GetFullPath(args[1]), temp = Path.GetFullPath(args[2]);
-        var assembly = new GameContext(game).LoadFromAssemblyPath(Path.Combine(mod, "Windows", "Client", "ModernMusic.dll"));
+        var assembly = new GameContext(game).LoadFromAssemblyPath(Path.Combine(mod, OperatingSystem.IsLinux() ? "Linux" : "Windows", "Client", "ModernMusic.dll"));
         var entry = assembly.GetTypes().Single(t => t.GetInterfaces().Any(i => i.FullName == "Barotrauma.Plugins.IBarotraumaPlugin"));
         if (entry.Name != "ModernMusicPlugin") throw new Exception("Unexpected game entry point");
         var paths = assembly.GetType("ModernMusic.MusicPaths", true);

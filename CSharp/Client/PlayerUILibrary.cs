@@ -262,7 +262,7 @@ public sealed partial class PlayerUI
                 Directory.CreateDirectory(MusicPaths.AudioDirectory);
                 string name = input.Name;
                 string target = Path.Combine(MusicPaths.AudioDirectory, name);
-                if (!string.Equals(input.FullName, target, StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(input.FullName, target, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
                 {
                     for (int i = 2; File.Exists(target); i++)
                     {

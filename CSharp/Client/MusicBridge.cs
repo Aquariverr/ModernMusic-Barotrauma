@@ -13,7 +13,7 @@ internal static class MusicPaths
 {
     internal static string ModDirectory { get; set; } = "";
     public static string DataDirectory { get; internal set; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ModernMusic-Barotrauma");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "ModernMusic-Barotrauma");
     public static string AudioDirectory => Path.Combine(DataDirectory, "audio");
 }
 

@@ -2,4 +2,6 @@
 <PluginInfos notsyncedinmultiplayer="true">
   <MainAssemblyInfo assemblypath="%ModDir%/Windows/Client/ModernMusic.dll" platforms="Windows" targets="Client" />
   <MainAssemblyInfo assemblypath="%ModDir%/Windows/Server/ModernMusic.dll" platforms="Windows" targets="Server" />
+  <MainAssemblyInfo assemblypath="%ModDir%/Linux/Client/ModernMusic.dll" platforms="Linux" targets="Client" />
+  <MainAssemblyInfo assemblypath="%ModDir%/Linux/Server/ModernMusic.dll" platforms="Linux" targets="Server" />
 </PluginInfos>

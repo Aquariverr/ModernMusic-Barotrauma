@@ -1,8 +1,6 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -38,34 +36,13 @@ internal sealed class BridgeProcess(string modDirectory, string dataDirectory, b
     private bool disposed;
     internal bool Started { get { lock (Gate) return session != null; } }
 
-    private static IEnumerable<string> JavaCandidates(string bridge)
-    {
-        bool windows = OperatingSystem.IsWindows();
-        string exe = windows ? "java.exe" : "java";
-        yield return Path.Combine(bridge, "runtime", "bin", exe);
-        string home = Environment.GetEnvironmentVariable("JAVA_HOME");
-        if (!string.IsNullOrWhiteSpace(home)) yield return Path.Combine(home, "bin", exe);
-        if (windows)
-        {
-            string programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            foreach (string vendor in new[] { "Java", "Eclipse Adoptium", "Microsoft" })
-            {
-                string root = Path.Combine(programs, vendor);
-                if (!Directory.Exists(root)) continue;
-                foreach (string dir in Directory.GetDirectories(root, "jdk*").OrderByDescending(Path.GetFileName))
-                    yield return Path.Combine(dir, "bin", exe);
-            }
-        }
-        yield return exe;
-    }
-
     private static void CloseChild(Process child)
     {
         try
         {
             if (!child.HasExited)
             {
-                child.StandardInput.Close();
+                try { child.StandardInput.Close(); } catch (IOException) { }
                 if (!child.WaitForExit(1500)) child.Kill(entireProcessTree: true);
             }
         }
@@ -75,43 +52,44 @@ internal sealed class BridgeProcess(string modDirectory, string dataDirectory, b
 
     private async Task<Session> Start(CancellationToken token)
     {
-        string bridge = Path.Combine(modDirectory, "Bridge");
-        if (!File.Exists(Path.Combine(bridge, "bridge.jar"))) throw new IOException("模组目录中缺少 Bridge/bridge.jar");
-        foreach (string java in JavaCandidates(bridge).Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            token.ThrowIfCancellationRequested();
-            if (Path.IsPathRooted(java) && !File.Exists(java)) continue;
-            var info = new ProcessStartInfo(java) {
-                WorkingDirectory = bridge, UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.UTF8
-            };
-            foreach (string arg in new[] { shared ? "-Xmx256m" : "-Xmx640m", "-Dfile.encoding=UTF-8", "-jar", "bridge.jar", "--port", "0",
-                "--data", dataDirectory }) info.ArgumentList.Add(arg);
-            if (shared) info.ArgumentList.Add("--shared");
-            Process child;
-            try { child = Process.Start(info); }
-            catch (System.ComponentModel.Win32Exception) { continue; }
-            bool ready = false;
-            try
+        bool linux = OperatingSystem.IsLinux();
+        string bridge = linux ? Path.Combine(modDirectory, "Linux", "Bridge") : Path.Combine(modDirectory, "Bridge");
+        string executable = Path.Combine(bridge, linux ? "ModernMusic.Bridge" : "ModernMusic.Bridge.exe");
+        if (!File.Exists(executable)) throw new IOException("模组目录中缺少 " + Path.GetRelativePath(modDirectory, executable));
+        if (linux) {
+            // ZIP and Workshop extraction may discard Unix executable bits.
+            var mode = File.GetUnixFileMode(executable);
+            if ((mode & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) == 0)
             {
-                // Drain stderr, which may include machine-specific details, without writing it to game logs.
-                child.BeginErrorReadLine();
-                string line = await child.StandardOutput.ReadLineAsync(token).AsTask()
-                    .WaitAsync(TimeSpan.FromSeconds(15), token).ConfigureAwait(false);
-                string[] fields = (line ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                if (fields.Length != 3 || fields[0] != "READY" || !int.TryParse(fields[1], out int port)
-                    || port < 1 || port > 65535 || fields[2].Length < 16) continue;
-                var client = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false }) {
-                    BaseAddress = new Uri($"http://127.0.0.1:{port}/"), Timeout = TimeSpan.FromSeconds(100)
-                };
-                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", fields[2]);
-                ready = true;
-                return new Session(child, client);
+                var readable = mode & (UnixFileMode.UserRead | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+                File.SetUnixFileMode(executable, mode | (UnixFileMode)((int)readable >> 2));
             }
-            finally { if (!ready) CloseChild(child); }
         }
-        throw new IOException("音乐服务启动失败。请检查 Bridge 文件，并安装 Java 21 或更高版本。");
+        token.ThrowIfCancellationRequested();
+        var info = new ProcessStartInfo(executable) {
+            WorkingDirectory = bridge, UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8
+        };
+        info.ArgumentList.Add("--data");
+        info.ArgumentList.Add(dataDirectory);
+        if (shared) info.ArgumentList.Add("--shared");
+        var child = Process.Start(info) ?? throw new IOException("无法启动随模组提供的音乐服务");
+        try
+        {
+            child.BeginErrorReadLine();
+            string line = await child.StandardOutput.ReadLineAsync(token).AsTask()
+                .WaitAsync(TimeSpan.FromSeconds(30), token).ConfigureAwait(false);
+            string[] fields = (line ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (fields.Length != 3 || fields[0] != "READY" || !int.TryParse(fields[1], out int port)
+                || port < 1 || port > 65535 || fields[2].Length < 16) throw new IOException("音乐服务启动失败，请检查模组文件");
+            var client = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false }) {
+                BaseAddress = new Uri($"http://127.0.0.1:{port}/"), Timeout = TimeSpan.FromSeconds(100)
+            };
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", fields[2]);
+            return new Session(child, client);
+        }
+        catch { CloseChild(child); throw; }
     }
 
     private Task<Session> GetSession()
@@ -171,6 +149,8 @@ internal sealed class BridgeProcess(string modDirectory, string dataDirectory, b
             "RESOURCE_UNAVAILABLE" => "歌曲资源不可用，请检查账号权限",
             "UNSUPPORTED_FORMAT" => "音频格式不受支持，视频需要包含 AAC 音轨",
             "RESOURCE_TOO_LARGE" => "音频超限（在线下载 64 MiB，解码 200 MiB，本机和服务器文件 32 MiB）",
+            "DECODER_UNAVAILABLE" => "未找到 FFmpeg，请安装后再播放 MP3 或视频音轨",
+            "OUTPUT_ERROR" => "无法打开系统默认音频设备",
             "INVALID_RESPONSE" => "平台返回的音频或歌曲信息无效",
             "RATE_LIMITED" => "平台请求频繁，请稍后重试",
             "INVALID_COOKIE" => "无法识别此平台的 Cookie 或浏览器导出",
