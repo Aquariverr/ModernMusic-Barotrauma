@@ -45,7 +45,7 @@ internal sealed class Playback : IDisposable
             throw new Fault("output_error", 422);
         }
     }
-    private object Snapshot(bool waveform)
+    private PlaybackStatus Snapshot(bool waveform)
     {
         long ms = deviceStart;
         string state = "STOPPED";
@@ -62,12 +62,10 @@ internal sealed class Playback : IDisposable
                 state = held ? "PAUSED" : "PLAYING";
             }
         }
-        var result = new Dictionary<string, object> { ["gen"] = generation, ["state"] = state,
-            ["positionMs"] = ms, ["durationMs"] = audio?.Duration ?? 0 };
-        if (waveform && state == "PLAYING") result["waveform"] = audio!.Waveform(ms);
-        return result;
+        return new(generation, state, ms, audio?.Duration ?? 0,
+            waveform && state == "PLAYING" ? audio!.Waveform(ms) : null);
     }
-    internal async Task<object> Handle(string path, Arguments args, Func<CancellationToken, Task<Pcm>> load, CancellationToken token)
+    internal async Task<PlaybackStatus> Handle(string path, Arguments args, Func<CancellationToken, Task<Pcm>> load, CancellationToken token)
     {
         bool loading = path == "/player/load", stopping = path == "/player/stop", wave = args.Get("wave") == "1";
         if (!loading && !stopping && path != "/player/sync") throw Fault.Input();

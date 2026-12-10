@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Nodes;
 using static ModernMusic.Bridge.Data;
 
 namespace ModernMusic.Bridge;
@@ -49,9 +50,9 @@ internal sealed class Accounts
             return MediaUrls.Check(expected, platform, true) ?? throw new Fault("avatar_unavailable", 404);
         }
     }
-    private Dictionary<string, object> Status()
+    private JsonObject Status()
     {
-        var status = new Dictionary<string, object> { ["loggedIn"] = profile != null };
+        var status = new JsonObject { ["loggedIn"] = profile != null };
         if (shared) status["saved"] = store?.Exists == true;
         else { status["nickname"] = profile?.Nickname ?? ""; status["avatar"] = profile?.Avatar ?? ""; }
         return status;
@@ -60,7 +61,7 @@ internal sealed class Accounts
     {
         challenge = null; staged = null; candidate = null; flow = new();
     }
-    private Dictionary<string, object> Save(Profile value, bool remember)
+    private JsonObject Save(Profile value, bool remember)
     {
         if (remember) store?.Save(value);
         else store?.Clear();
@@ -69,7 +70,7 @@ internal sealed class Accounts
         return Status();
     }
     private Profile Validate(string cookie, CancellationToken token) => new Catalog(http, platform, new(cookie), token).Validate();
-    private Dictionary<string, object> Accept(string cookie, bool remember, CancellationToken token)
+    private JsonObject Accept(string cookie, bool remember, CancellationToken token)
     {
         var valid = Validate(cookie, token);
         if (!shared) return Save(valid, remember);
@@ -79,14 +80,14 @@ internal sealed class Accounts
         expiry = Now + 45000;
         return new() { ["candidate"] = candidate };
     }
-    internal object Handle(string path, Arguments args, byte[] body, CancellationToken token)
+    internal JsonObject Handle(string path, Arguments args, byte[] body, CancellationToken token)
     {
         bool remember = args.Get("remember") != "0";
         lock (gate) {
             token.ThrowIfCancellationRequested();
             switch (path) {
                 case "/account": return Status();
-                case "/account/normalize": return new { cookie = Cookies.Normalize(platform, Encoding.UTF8.GetString(body)) };
+                case "/account/normalize": return new() { ["cookie"] = Cookies.Normalize(platform, Encoding.UTF8.GetString(body)) };
                 case "/account/cookie":
                     if (shared && (profile != null || store?.Exists == true)) throw Fault.Auth("shared_already_bound");
                     return Accept(Cookies.Normalize(platform, Encoding.UTF8.GetString(body)), remember, token);
@@ -108,11 +109,11 @@ internal sealed class Accounts
                     if (shared && (platform != "netease" || profile != null || store?.Exists == true)) throw Fault.Auth("qr_unavailable");
                     Cancel();
                     challenge = new Catalog(http, platform, flow, token).Begin(args.Get("method") ?? (platform == "qq" ? "qq" : "app"));
-                    return new { challenge = challenge.Handle, expiresAt = challenge.Expires, image = Convert.ToBase64String(challenge.Image) };
+                    return new() { ["challenge"] = challenge.Handle, ["expiresAt"] = challenge.Expires, ["image"] = Convert.ToBase64String(challenge.Image) };
                 case "/account/poll":
                     var poll = challenge?.Handle == args.Required("challenge") && challenge.Expires > Now ?
                         new Catalog(http, platform, flow, token).PollQr(challenge) : new Poll("expired");
-                    var result = poll.State == "authorized" ? Accept(poll.Cookie, remember, token) : new Dictionary<string, object>();
+                    var result = poll.State == "authorized" ? Accept(poll.Cookie, remember, token) : new JsonObject();
                     if (challenge?.Handle == args.Get("challenge") && poll.State is "expired" or "cancelled") Cancel();
                     result["state"] = poll.State; result["verificationUrl"] = poll.VerificationUrl;
                     return result;
@@ -126,7 +127,7 @@ internal sealed class Accounts
                     // An unsuccessful attempt may also set cookies. Only use a session issued by this submission.
                     if (login && sms.NeteaseJar.GetCookies(new Uri("https://music.163.com"))["MUSIC_U"] is {} previous) previous.Expired = true;
                     string? accepted = new Catalog(http, platform, sms, token).Sms(form, login);
-                    if (accepted == null) return new { sent = true };
+                    if (accepted == null) return new() { ["sent"] = true };
                     sms = new(); smsPhone = null;
                     return Accept(accepted, remember, token);
                 default: throw new Fault("unknown_route", 404);

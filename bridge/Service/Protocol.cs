@@ -4,6 +4,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace ModernMusic.Bridge;
@@ -23,6 +24,20 @@ internal sealed record Resource(Uri Url, long ExpiresAt, List<Uri>? Backups = nu
     public override string ToString() => "Playback resource[redacted]";
 }
 internal sealed record Line(long TimeMs, string Text, string Translation);
+internal sealed record LyricsResponse(Line[] Lines);
+internal sealed record PlaybackStatus(long Gen, string State, long PositionMs, long DurationMs,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float[]? Waveform);
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(object))]
+[JsonSerializable(typeof(JsonObject))]
+[JsonSerializable(typeof(Page))]
+[JsonSerializable(typeof(LyricsResponse))]
+[JsonSerializable(typeof(PlaybackStatus))]
+internal partial class BridgeJson : JsonSerializerContext
+{
+    internal static BridgeJson Http { get; } = new(new Microsoft.AspNetCore.Http.Json.JsonOptions().SerializerOptions);
+}
 
 internal static class Data
 {

@@ -79,10 +79,13 @@ internal sealed partial class Catalog
         }
         const string publicKey = "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDIAG7QOELSYoIJvTFJhMpe1s/gbjDJX51HBNnEl5HXqTW6lQ7LC8jr9fWZTwusknp+sVGzwd40MwP6U5yDE27M/X1+UR4tvOGOqp94TJtQ1EPnWGWXngpeIW5GxoQGao1rmYWAu6oi1z9XkChrsUdC6DJE5E221wf/4WLFxwAtRQIDAQAB";
         long seconds = Now / 1000;
-        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(new { token = Field("token"), clienttime = seconds });
+        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(new JsonObject { ["token"] = Field("token"), ["clienttime"] = seconds },
+            BridgeJson.Default.JsonObject);
         if (bytes.Length > 128) throw Fault.Auth("invalid_cookie");
         Array.Resize(ref bytes, 128);
-        string body = JsonSerializer.Serialize(new { visit_time = seconds, usertype = 1, p = RsaBlock(publicKey, bytes), userid = long.Parse(id) });
+        string body = new JsonObject {
+            ["visit_time"] = seconds, ["usertype"] = 1, ["p"] = RsaBlock(publicKey, bytes), ["userid"] = long.Parse(id)
+        }.ToJsonString();
         var data = KgSigned("/v3/get_my_info", new() { ["plat"] = "1" }, body)["data"];
         string returned = data.Text("userid", "user_id"), nickname = Clean(Html(data.Text("nickname", "nick_name")), 64);
         if (returned != "" && returned != id || nickname == "") throw Fault.Invalid();

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.WebUtilities;
 using static ModernMusic.Bridge.Data;
@@ -120,8 +121,10 @@ internal sealed partial class Catalog
     private Poll MusicSession(string code, bool wechat)
     {
         if (!code.Matches("[A-Za-z0-9_-]{1,512}")) throw Fault.Invalid();
+        var param = new JsonObject { ["code"] = code };
+        if (wechat) param["strAppid"] = WxApp;
         var result = QqRpc(wechat ? "music.login.LoginServer" : "QQConnectLogin.LoginServer", wechat ? "Login" : "QQLogin",
-            wechat ? new { code, strAppid = WxApp } : (object)new { code }, new { ct = 24, cv = 0, format = "json", tmeLoginType = wechat ? 1 : 2 });
+            param, new() { ["ct"] = 24, ["cv"] = 0, ["format"] = "json", ["tmeLoginType"] = wechat ? 1 : 2 });
         string id = result.Text("str_musicid", "musicid"), key = result.Text("musickey");
         if (!id.Matches("[1-9][0-9]{0,18}") || !Cookies.Valid(key, 4096)) throw Fault.Auth("qr_missing_cookie");
         return new("authorized", Cookies.Normalize("qq", (wechat ? "wxuin=" : "uin=") + id + "; qqmusic_key=" + key +

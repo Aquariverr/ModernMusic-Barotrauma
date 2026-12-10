@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ContentPackage name="Modern Music" modversion="1.0.0" gameversion="1.15.38.1" corepackage="false">
+<ContentPackage name="Modern Music" modversion="1.0.1" gameversion="1.15.38.1" corepackage="false">
   <PluginInfo file="%ModDir%/PluginInfo.xml" />
 </ContentPackage>

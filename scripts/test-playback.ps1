@@ -4,7 +4,9 @@ $ErrorActionPreference = 'Stop'
 $relative = Get-BridgeRelativePath (Get-ModPlatform)
 if (!$BridgeDir) { $BridgeDir = Split-Path (Join-Path (Split-Path $PSScriptRoot) "dist/Modern Music/$relative") }
 $exeName = Split-Path $relative -Leaf
-& (Join-Path $PSScriptRoot 'qa/test-bridge.ps1') -Suite playback
+$work = Join-Path (Split-Path $PSScriptRoot) ('build/playback-test/' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $work -Force | Out-Null
+& (Join-Path $PSScriptRoot 'qa/test-bridge.ps1') -Suite playback -DataDir $work
 $info = [Diagnostics.ProcessStartInfo]::new((Join-Path $BridgeDir $exeName))
 $info.WorkingDirectory = (Resolve-Path -LiteralPath $BridgeDir).Path
 $info.Arguments = '--port 0'
@@ -88,7 +90,9 @@ try {
     [BitConverter]::GetBytes([int]($late.Length - 44)).CopyTo($late, 40)
     $stale = Invoke-RestMethod -NoProxy "$base/player/load?gen=1&seq=300&seek=0&ms=0&paused=0&gain=0&fmt=wav" -Headers $headers -Method Post -Body $late -ContentType 'audio/wav'
     if ($stopped.state -ne 'STOPPED' -or $stale.gen -ne 2 -or $stale.state -ne 'STOPPED') { throw 'Stale playback replaced a newer stop' }
-    Write-Host 'PASS: WAV decoding, system audio device, silence/tone/paused waveforms, seek, resume, natural finish and stale request after stop.'
+    $mp3 = Invoke-RestMethod -NoProxy "$base/player/load?gen=3&seq=1&seek=0&ms=0&paused=1&gain=0&fmt=mp3" -Method Post -Headers $headers -InFile (Join-Path $work 'tone.mp3') -ContentType 'audio/mpeg'
+    if ($mp3.state -ne 'PAUSED' -or $mp3.durationMs -lt 1900 -or $mp3.durationMs -gt 2200) { throw 'Packaged MP3 decoder failed.' }
+    Write-Host 'PASS: packaged WAV and MP3 decoding, system audio device, silence/tone/paused waveforms, seek, resume, natural finish and stale request after stop.'
 }
 finally {
     $child.StandardInput.Close()

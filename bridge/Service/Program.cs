@@ -3,6 +3,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using static ModernMusic.Bridge.Data;
@@ -73,7 +74,7 @@ internal sealed class Service(string? directory, bool shared, Transport http) : 
                     context.Response.ContentType = binary.Type;
                     context.Response.ContentLength = binary.Bytes.Length;
                     await context.Response.Body.WriteAsync(binary.Bytes, token);
-                } else await context.Response.WriteAsJsonAsync(result, cancellationToken: token);
+                } else await context.Response.WriteAsJsonAsync(result, BridgeJson.Http.Object, cancellationToken: token);
             } finally { capacity.Release(); }
         } catch (Exception e) when (!context.Response.HasStarted && !token.IsCancellationRequested) {
             var failure = e switch {
@@ -83,7 +84,8 @@ internal sealed class Service(string? directory, bool shared, Transport http) : 
                 _ => new Fault("internal_error", 500)
             };
             context.Response.StatusCode = failure.Status;
-            await context.Response.WriteAsJsonAsync(new { error = failure.Message }, cancellationToken: token);
+            await context.Response.WriteAsJsonAsync(new JsonObject { ["error"] = failure.Message },
+                BridgeJson.Http.JsonObject, cancellationToken: token);
         }
     }
     private sealed record Binary(byte[] Bytes, string Type);
@@ -101,7 +103,7 @@ internal sealed class Service(string? directory, bool shared, Transport http) : 
     }
     private object Dispatch(string path, Arguments args, byte[] body, CancellationToken token)
     {
-        if (path == "/health") return new { ok = true, protocol = 1 };
+        if (path == "/health") return new JsonObject { ["ok"] = true, ["protocol"] = 1 };
         if (path == "/cover") {
             string url = args.Required("url");
             foreach (var p in Catalog.Platforms) {
@@ -125,11 +127,11 @@ internal sealed class Service(string? directory, bool shared, Transport http) : 
             switch (path) {
                 case "/search": return catalog.Search(args.Required("q"), args.Int("offset", 0), args.Int("limit", 20));
                 case "/import": return catalog.Import(args.Required("q"), kind);
-                case "/lyrics": return new { lines = catalog.Lyrics(Id()) };
+                case "/lyrics": return new LyricsResponse(catalog.Lyrics(Id()));
                 case "/audio": return new Binary(catalog.Audio(Id(), null, (bytes, _) => bytes), p is "bilibili" or "douyin" ? "audio/mp4" : "audio/mpeg");
                 case "/resolve":
                     var resource = catalog.Resolve(Id(), args.Get("refresh") == "1");
-                    return new { url = resource.Url.AbsoluteUri, expiresAt = resource.ExpiresAt };
+                    return new JsonObject { ["url"] = resource.Url.AbsoluteUri, ["expiresAt"] = resource.ExpiresAt };
                 default: throw new Fault("unknown_route", 404);
             }
         }, platform);

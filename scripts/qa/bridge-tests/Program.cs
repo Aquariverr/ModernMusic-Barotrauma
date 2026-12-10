@@ -60,6 +60,16 @@ internal static class BridgeTests
                 Check(request.Headers.GetValues("Cookie").Single().Contains("uin=42"), "Wrong QQ identity");
                 return Task.FromResult(Json("""{"code":0,"data":{"creator":{"uin":0,"nick":"fixture"}}}"""));
             }
+            if (uri.Host == "u.y.qq.com" && uri.AbsolutePath == "/cgi-bin/musicu.fcg") {
+                using var payload = JsonDocument.Parse(request.Content!.ReadAsStream(token));
+                var rpc = payload.RootElement.GetProperty("req_0");
+                var param = rpc.GetProperty("param");
+                Check(payload.RootElement.GetProperty("comm").GetProperty("ct").GetInt32() == 11 &&
+                    rpc.GetProperty("method").GetString() == "DoSearchForQQMusicMobile" &&
+                    param.GetProperty("query").GetString() == "测试" && param.GetProperty("num_per_page").GetInt32() == 1,
+                    "QQ search request format");
+                return Task.FromResult(Json("""{"code":0,"req_0":{"code":0,"data":{"body":{"item_song":[{"id":42,"name":"测试","interval":2}]},"meta":{"sum":2}}}}"""));
+            }
             if (uri.Host == "login-user.kugou.com" && uri.AbsolutePath == "/v1/cross/") {
                 var reply = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("var error_code=0;") };
                 reply.Headers.Add("Set-Cookie", "KuGoo=KugooID=42&t=demo&NickName=fixture; Path=/; Secure");
@@ -82,7 +92,7 @@ internal static class BridgeTests
     private static JsonElement Call(Accounts account, string action, string body = "", params (string, string)[] query)
     {
         var args = new Arguments(new QueryCollection(query.ToDictionary(x => x.Item1, x => new StringValues(x.Item2))));
-        return JsonSerializer.SerializeToElement(account.Handle("/account" + action, args, Encoding.UTF8.GetBytes(body), default));
+        return JsonSerializer.SerializeToElement(account.Handle("/account" + action, args, Encoding.UTF8.GetBytes(body), default), BridgeJson.Http.Object);
     }
     private static void Private(JsonElement result) =>
         Check(!result.TryGetProperty("avatar", out _) && !result.TryGetProperty("nickname", out _) &&
@@ -91,6 +101,11 @@ internal static class BridgeTests
     {
         var fixture = new Platform();
         using var http = new Transport(fixture);
+        var page = new Catalog(http, "qq", new ProviderSession(), default).Search("测试", 0, 1);
+        var json = JsonSerializer.SerializeToElement(page, BridgeJson.Http.Object);
+        var track = json.GetProperty("tracks")[0];
+        Check(json.GetProperty("hasMore").GetBoolean() && track.GetProperty("title").GetString() == "测试" &&
+            track.GetProperty("durationMs").GetInt64() == 2000, "Game-facing search response format");
         var personal = new Accounts(http, "netease", Path.Combine(root, "personal"), false);
         var status = Call(personal, "/cookie", Cookie);
         Check(status.GetProperty("avatar").GetString() == AvatarUrl && personal.Avatar(AvatarUrl).AbsoluteUri == AvatarUrl, "Missing personal avatar");
@@ -178,7 +193,7 @@ internal static class BridgeTests
         } finally { File.Delete(file); }
 #endif
     }
-    private static void PlaybackTest()
+    private static void PlaybackTest(string? fixtureDirectory)
     {
         foreach (int channels in new[] { 1, 2 }) {
             var format = new WaveFormat(48000, 16, channels);
@@ -201,7 +216,10 @@ internal static class BridgeTests
         for (int i = 0; i < tone.Length / 2; i++)
             BitConverter.TryWriteBytes(tone.AsSpan(i * 2), (short)(14000 * Math.Sin(2 * Math.PI * 220 * (i / 2) / 48000)));
         foreach (string kind in new[] { "mp3", "mp4" }) {
-            var pcm = Pcm.Decode(Encode(tone, format48, kind), kind, kind == "mp4" ? 1500 : 0, default);
+            byte[] encoded = Encode(tone, format48, kind);
+            if (kind == "mp3" && !string.IsNullOrEmpty(fixtureDirectory))
+                File.WriteAllBytes(Path.Combine(fixtureDirectory, "tone.mp3"), encoded);
+            var pcm = Pcm.Decode(encoded, kind, kind == "mp4" ? 1500 : 0, default);
             Check(kind == "mp4" ? pcm.Duration == 1500 : pcm.Duration is > 1900 and < 2200, kind + " duration");
             Check(pcm.Waveform(600).Any(v => v > .25), kind + " samples");
         }
@@ -209,6 +227,6 @@ internal static class BridgeTests
     }
     internal static void Main(string[] args)
     {
-        if (args[0] == "accounts") AccountsTest(args[1]); else PlaybackTest();
+        if (args[0] == "accounts") AccountsTest(args[1]); else PlaybackTest(args.ElementAtOrDefault(1));
     }
 }

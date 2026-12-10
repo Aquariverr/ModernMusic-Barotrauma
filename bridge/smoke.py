@@ -57,6 +57,7 @@ def main():
             assert call("/account/cookie", values=platform, body=b"invalid", method="POST", expected=400)["error"] == "invalid_cookie"
             assert call("/search", values={**platform, "limit":"50", "q":"a"}, expected=400)["error"] == "invalid_input"
         assert call("/cover", values={"url":"http://localhost/image"}, expected=400)["error"] == "invalid_input"
+        assert call("/lyrics", values={"platform":"bilibili", "id":"av42"}) == {"lines": []}
         assert call("/player/stop", values={"gen":1}, method="POST")["gen"] == 1
         print("PASS packaged startup, protected endpoints, guest accounts, input validation and player routing.", flush=True)
         if args.live:

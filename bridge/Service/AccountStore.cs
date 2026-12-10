@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using static ModernMusic.Bridge.Data;
 
 namespace ModernMusic.Bridge;
@@ -71,8 +72,10 @@ internal sealed class AccountStore(string directory, string platform)
             options.UnixCreateMode = PrivateFile;
 #endif
             temp = Path.Combine(dir, $"remember-{Guid.NewGuid():N}.tmp");
-            byte[] plain = JsonSerializer.SerializeToUtf8Bytes(new { userId = profile.UserId, nickname = profile.Nickname, cookie = profile.Cookie,
-                platform = platform.ToUpperInvariant(), validatedAt = DateTimeOffset.UtcNow.ToString("O"), avatar = profile.Avatar });
+            byte[] plain = JsonSerializer.SerializeToUtf8Bytes(new JsonObject {
+                ["userId"] = profile.UserId, ["nickname"] = profile.Nickname, ["cookie"] = profile.Cookie,
+                ["platform"] = platform.ToUpperInvariant(), ["validatedAt"] = DateTimeOffset.UtcNow.ToString("O"), ["avatar"] = profile.Avatar
+            }, BridgeJson.Default.JsonObject);
             try {
 #if WINDOWS
                 byte[] payload = ProtectedData.Protect(plain, null, DataProtectionScope.CurrentUser);

@@ -1,0 +1,12 @@
+<linker>
+  <!-- Media Foundation calls these COM slots from native code, including IStream callbacks. -->
+  <assembly fullname="NAudio.Wasapi">
+    <type fullname="NAudio.MediaFoundation.IMF*" preserve="all" required="false" />
+    <type fullname="NAudio.Wave.ComStream" preserve="all" />
+    <!-- NAudio looks up format GUID descriptions by reflecting over public fields. -->
+    <type fullname="NAudio.MediaFoundation.AudioSubtypes" preserve="fields" />
+  </assembly>
+  <assembly fullname="System.Private.CoreLib">
+    <type fullname="System.Runtime.InteropServices.ComTypes.IStream" preserve="all" />
+  </assembly>
+</linker>
